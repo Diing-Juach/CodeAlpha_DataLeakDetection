@@ -1,0 +1,49 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:15
+    container_name: codealpha_dataleak_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./src/sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: codealpha_dataleak_api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-3000}:8080"
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 8080
+
+      DATABASE_URL: ${DATABASE_URL}
+
+      JWT_SECRET: ${JWT_SECRET}
+      DATA_KEY_BASE64: ${DATA_KEY_BASE64}
+      ADMIN_CAPABILITY_TOKEN: ${ADMIN_CAPABILITY_TOKEN:-}
+
+      BLOCK_SQLI: ${BLOCK_SQLI:-true}
+      ENABLE_VULNERABLE_DEMO: ${ENABLE_VULNERABLE_DEMO:-false}
+      ALLOW_PLAINTEXT_EXPORT: ${ALLOW_PLAINTEXT_EXPORT:-false}
+
+volumes:
+  db_data:
