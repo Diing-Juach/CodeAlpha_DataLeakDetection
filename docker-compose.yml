@@ -1,8 +1,6 @@
-version: "3.9"
-
 services:
   db:
-    image: postgres:15
+    image: postgres:16-alpine
     container_name: codealpha_dataleak_db
     restart: unless-stopped
     environment:
@@ -13,7 +11,7 @@ services:
       - "${DB_PORT:-5432}:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
-      - ./src/sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -21,9 +19,7 @@ services:
       retries: 20
 
   api:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: .
     container_name: codealpha_dataleak_api
     restart: unless-stopped
     depends_on:
@@ -34,16 +30,14 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       PORT: 8080
-
-      DATABASE_URL: ${DATABASE_URL}
-
-      JWT_SECRET: ${JWT_SECRET}
-      DATA_KEY_BASE64: ${DATA_KEY_BASE64}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@db:5432/app}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      DATA_KEY_BASE64: ${DATA_KEY_BASE64:?set DATA_KEY_BASE64 in .env}
       ADMIN_CAPABILITY_TOKEN: ${ADMIN_CAPABILITY_TOKEN:-}
-
       BLOCK_SQLI: ${BLOCK_SQLI:-true}
       ENABLE_VULNERABLE_DEMO: ${ENABLE_VULNERABLE_DEMO:-false}
       ALLOW_PLAINTEXT_EXPORT: ${ALLOW_PLAINTEXT_EXPORT:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-true}
 
 volumes:
   db_data:

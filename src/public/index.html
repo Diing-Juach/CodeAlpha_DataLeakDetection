@@ -1,674 +1,220 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Data Leak Detection - CodeAlpha Task 2</title>
-    <style>
-      * { box-sizing: border-box; }
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>DATALEAK // DETECT — security lab console</title>
+  <meta name="description" content="Interactive console for the Data Leak Detection service: SQL-injection detection, AES-256-GCM storage and capability-based export." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@700;900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500&display=swap" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="netbar" class="is-done"></div>
 
-      body {
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Arial, sans-serif;
-        margin: 0;
-        padding: 20px;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        min-height: 100vh;
-      }
-
-      .container {
-        max-width: 1000px;
-        margin: 0 auto;
-        background: white;
-        border-radius: 16px;
-        box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-        overflow: hidden;
-      }
-
-      .header {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        padding: 32px;
-        text-align: center;
-      }
-
-      .header h1 {
-        margin: 0 0 8px 0;
-        font-size: 28px;
-        font-weight: 600;
-      }
-
-      .header p {
-        margin: 0;
-        opacity: 0.95;
-        font-size: 15px;
-      }
-
-      .content { padding: 32px; }
-
-      .card {
-        border: 2px solid #e5e7eb;
-        border-radius: 12px;
-        padding: 24px;
-        margin-bottom: 24px;
-        background: #fafafa;
-        transition: all 0.2s;
-      }
-
-      .card:hover {
-        border-color: #667eea;
-        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.1);
-      }
-
-      .card h3 {
-        margin: 0 0 8px 0;
-        color: #1f2937;
-        font-size: 20px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-
-      .badge {
-        display: inline-block;
-        background: #667eea;
-        color: white;
-        padding: 4px 12px;
-        border-radius: 12px;
-        font-size: 13px;
-        font-weight: 600;
-      }
-
-      .badge.success { background: #10b981; }
-      .badge.warning { background: #f59e0b; }
-      .badge.danger  { background: #ef4444; }
-
-      .description {
-        color: #6b7280;
-        font-size: 14px;
-        margin: 8px 0 20px 0;
-        line-height: 1.6;
-      }
-
-      .form-group { margin-bottom: 16px; }
-
-      label {
-        display: block;
-        margin-bottom: 6px;
-        color: #374151;
-        font-size: 14px;
-        font-weight: 500;
-      }
-
-      /* Default inputs: normal UI font (monospace only where needed) */
-      input, textarea {
-        width: 100%;
-        padding: 10px 14px;
-        border: 2px solid #e5e7eb;
-        border-radius: 8px;
-        font-size: 14px;
-        transition: all 0.2s;
-        font-family: inherit;
-      }
-
-      input:focus, textarea:focus {
-        outline: none;
-        border-color: #667eea;
-        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-      }
-
-      .mono {
-        font-family: "Courier New", ui-monospace, SFMono-Regular, Menlo, monospace;
-      }
-
-      .row {
-        display: flex;
-        gap: 12px;
-        flex-wrap: wrap;
-        margin-bottom: 16px;
-      }
-
-      .col { flex: 1; min-width: 200px; }
-
-      button {
-        padding: 10px 20px;
-        border: none;
-        border-radius: 8px;
-        font-size: 14px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.2s;
-        background: #667eea;
-        color: white;
-      }
-
-      button:hover {
-        background: #5568d3;
-        transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
-      }
-
-      button:active { transform: translateY(0); }
-
-      button.secondary { background: #6b7280; }
-      button.secondary:hover { background: #4b5563; }
-
-      button.danger { background: #ef4444; }
-      button.danger:hover { background: #dc2626; }
-
-      .output-box {
-        background: #1f2937;
-        color: #10b981;
-        padding: 16px;
-        border-radius: 8px;
-        overflow: auto;
-        font-family: "Courier New", ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 13px;
-        margin-top: 12px;
-        max-height: 300px;
-        line-height: 1.5;
-      }
-
-      .output-box:empty::before {
-        content: "// No output yet";
-        color: #6b7280;
-      }
-
-      .output-label {
-        font-size: 13px;
-        color: #6b7280;
-        font-weight: 600;
-        margin-top: 16px;
-        margin-bottom: 4px;
-      }
-
-      .info-box {
-        background: #eff6ff;
-        border-left: 4px solid #3b82f6;
-        padding: 12px 16px;
-        border-radius: 6px;
-        margin: 16px 0;
-        font-size: 14px;
-        color: #1e40af;
-      }
-
-      .warning-box {
-        background: #fef3c7;
-        border-left: 4px solid #f59e0b;
-        padding: 12px 16px;
-        border-radius: 6px;
-        margin: 16px 0;
-        font-size: 14px;
-        color: #92400e;
-      }
-
-      .success-box {
-        background: #d1fae5;
-        border-left: 4px solid #10b981;
-        padding: 12px 16px;
-        border-radius: 6px;
-        margin: 16px 0;
-        font-size: 14px;
-        color: #065f46;
-      }
-
-      code {
-        background: #e5e7eb;
-        padding: 2px 6px;
-        border-radius: 4px;
-        font-family: "Courier New", ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 13px;
-        color: #dc2626;
-      }
-
-      .attack-examples {
-        background: #fef2f2;
-        border: 1px solid #fecaca;
-        border-radius: 8px;
-        padding: 12px;
-        margin: 12px 0;
-      }
-
-      .attack-examples p {
-        margin: 8px 0;
-        font-size: 13px;
-        color: #991b1b;
-        font-family: "Courier New", ui-monospace, SFMono-Regular, Menlo, monospace;
-      }
-
-      .attack-examples strong { color: #7f1d1d; }
-
-      @media (max-width: 640px) {
-        .container { border-radius: 0; }
-        .content { padding: 20px; }
-        .header { padding: 24px 20px; }
-        .col { min-width: 100%; }
-      }
-    </style>
-  </head>
-
-  <body>
-    <div class="container">
-      <div class="header">
-        <h1>Data Leak Detection</h1>
-        <p>CodeAlpha Task 2 — Parameterized queries, JWT auth, AES-256-GCM encryption & capability-based access</p>
+  <div class="wrap">
+    <header class="masthead">
+      <div class="brand">
+        <span class="brand__mark">DATALEAK<i>//</i>DETECT</span>
+        <span class="brand__sub">task&nbsp;02 · secure cloud app</span>
       </div>
-
-      <div class="content">
-        <!-- Authentication Section -->
-        <div class="card">
-          <h3><span class="badge">Step 1</span> Authentication</h3>
-          <p class="description">
-            Create an account or login to receive a JWT token. Passwords are hashed with bcrypt (cost factor 12).
-          </p>
-
-          <div class="row">
-            <div class="col">
-              <div class="form-group">
-                <label>Email Address</label>
-                <input id="email" type="email" value="alice@test.com" placeholder="user@example.com" />
-              </div>
-            </div>
-            <div class="col">
-              <div class="form-group">
-                <label>Password</label>
-                <input id="password" type="password" value="SecurePass123!" placeholder="Min 8 characters" />
-              </div>
-            </div>
-          </div>
-
-          <div class="row">
-            <button onclick="register()">Create Account</button>
-            <button onclick="login()" class="secondary">Login</button>
-          </div>
-
-          <div class="info-box" id="whoami" style="display:none;"></div>
-
-          <div class="output-label">JWT Token (preview):</div>
-          <div class="output-box" id="tokenBox"></div>
-        </div>
-
-        <!-- Data Storage Section -->
-        <div class="card">
-          <h3><span class="badge success">Step 2</span> Encrypted Data Storage</h3>
-          <p class="description">
-            Store sensitive data encrypted with AES-256-GCM. Data is encrypted at rest with a unique IV and auth tag per entry.
-            Use a harmless example value for demos.
-          </p>
-
-          <div class="form-group">
-            <label>Secret Data</label>
-            <textarea id="secret" rows="3" placeholder="Enter sensitive information...">Write your secret Here</textarea>
-          </div>
-
-          <div class="row">
-            <button onclick="saveSecret()">Save Encrypted</button>
-            <button onclick="getSecret()" class="secondary">Retrieve & Decrypt</button>
-          </div>
-
-          <div class="output-label">API Response:</div>
-          <div class="output-box" id="secretBox"></div>
-        </div>
-
-        <!-- SQL Injection Testing Section -->
-        <div class="card">
-          <h3><span class="badge danger">Step 3</span> SQL Injection Attack Simulation</h3>
-          <p class="description">
-            Attempt classic SQL injection attacks. These should fail because the backend uses <strong>parameterized queries</strong>
-            that treat user input as data, not executable SQL.
-          </p>
-
-          <div class="warning-box">
-            <strong>Expectation:</strong> These attacks should be blocked. If any payload returns a token, treat it as a critical bug to fix.
-          </div>
-
-          <div class="attack-examples">
-            <strong>Common SQL Injection Patterns:</strong>
-            <p>• <code>' OR 1=1 --</code> — Boolean-based bypass</p>
-            <p>• <code>admin'--</code> — Comment injection</p>
-            <p>• <code>' UNION SELECT * FROM users--</code> — Union-based</p>
-            <p>• <code>" OR 1=1 --</code> — Quote variation</p>
-          </div>
-
-          <div class="form-group">
-            <label>Malicious Email Input</label>
-            <input id="sqliEmail" class="mono" value="admin@test.com' OR 1=1 --" />
-          </div>
-
-          <div class="form-group">
-            <label>Password (wrong is fine)</label>
-            <input id="sqliPw" type="password" value="wrongpassword" />
-          </div>
-
-          <div class="row">
-            <button onclick="sqliLoginAttempt()" class="danger">Attempt SQL Injection</button>
-            <button onclick="tryMorePayloads()" class="danger">Test Multiple Payloads</button>
-          </div>
-
-          <div class="output-label">Attack Result (should fail):</div>
-          <div class="output-box" id="sqliBox"></div>
-        </div>
-
-        <!-- Admin Access Section -->
-        <div class="card">
-          <h3><span class="badge warning">Step 4</span> Capability-Based Admin Access</h3>
-          <p class="description">
-            Demonstrates capability tokens for privileged operations. The <code>/admin/export-users</code> endpoint requires
-            a valid capability token with <code>admin:export</code> scope and returns encrypted secret data by default.
-          </p>
-
-          <div class="info-box">
-            <strong>How it works:</strong> The server hashes the capability token (SHA-256) and matches it to a stored hash with scope + expiry.
-          </div>
-
-          <div class="form-group">
-            <label>Capability Token</label>
-            <input id="capTok" class="mono" value="change_me_to_long_random_token" placeholder="Enter capability token" />
-          </div>
-
-          <div class="row">
-            <button onclick="adminExport()">Export Users (Admin)</button>
-            <button onclick="adminExportFail()" class="secondary">Try Without Token</button>
-          </div>
-
-          <div class="output-label">Export Result:</div>
-          <div class="output-box" id="adminBox"></div>
-        </div>
-
-        <!-- Summary Section -->
-        <div class="success-box">
-          <strong>Security Features Demonstrated:</strong><br />
-          • Parameterized SQL queries prevent injection attacks<br />
-          • JWT-based stateless authentication<br />
-          • AES-256-GCM encryption for sensitive data at rest<br />
-          • Capability-based access control for privileged operations<br />
-          • bcrypt password hashing with proper cost factor<br />
-          • Input validation with Zod schemas<br />
-          • Rate limiting on authentication endpoints
-        </div>
+      <div class="status" id="status">
+        <span class="stat"><span class="dot" id="dot-api"></span>api <b id="v-api">—</b></span>
+        <span class="stat"><span class="dot" id="dot-db"></span>db <b id="v-db">—</b></span>
+        <span class="stat"><span class="dot" id="dot-waf"></span>detector <b id="v-waf">—</b></span>
+        <span class="stat"><span class="dot" id="dot-vuln"></span>vuln&nbsp;demo <b id="v-vuln">—</b></span>
+        <span class="stat">build <b id="v-ver">—</b></span>
       </div>
+    </header>
+
+    <div class="lede">
+      <h1>A double-layer defence, <em>wired to a live backend.</em></h1>
+      <p>
+        Every button below hits the real API. Layer&nbsp;1 is a WAF-style
+        signature detector; Layer&nbsp;2 is parameterised SQL. Sensitive values
+        are sealed with AES-256-GCM, and the bulk export sits behind a
+        capability token that a user session can never satisfy.
+      </p>
     </div>
 
-    <script>
-      const api = window.__API_BASE__ || ""; // same origin by default
-      let token = "";
-      let loggedInEmail = "";
+    <main>
+      <!-- 01 · IDENTITY ---------------------------------------------------- -->
+      <section class="panel">
+        <span class="panel__index">01</span>
+        <span class="panel__label">01 <span>—</span> identity</span>
+        <h2>Account &amp; session</h2>
+        <p class="panel__hint">
+          Register to create a row (password hashed with bcrypt, cost&nbsp;12),
+          then authenticate to receive a 2-hour JWT held in memory for the rest
+          of this page.
+        </p>
+        <div class="panel__body">
+          <div>
+            <div class="field">
+              <label for="email">email</label>
+              <input class="input" id="email" type="email" autocomplete="username" value="analyst@lab.test" />
+            </div>
+            <div class="field">
+              <label for="password">password</label>
+              <input class="input" id="password" type="password" autocomplete="current-password" value="correct-horse-staple-9" />
+            </div>
+            <div class="row">
+              <button class="btn" id="btn-register">Register</button>
+              <button class="btn btn--solid" id="btn-login">Authenticate</button>
+              <button class="btn btn--danger" id="btn-logout">Sign out</button>
+            </div>
+            <div class="session" id="session" hidden>
+              <span>session · <b id="s-email"></b></span>
+              <span>token · <b id="s-token"></b></span>
+              <span>expires · <b id="s-exp"></b></span>
+            </div>
+          </div>
+          <div class="readout" id="ro-auth">
+            <div class="readout__bar">
+              <span class="lamp"></span><span class="lamp"></span><span class="lamp"></span>
+              <span class="readout__title">/auth</span>
+              <span class="readout__verdict" id="rv-auth"></span>
+            </div>
+            <pre class="readout__body" id="rb-auth"></pre>
+          </div>
+        </div>
+      </section>
 
-      function show(id, obj) {
-        const el = document.getElementById(id);
-        const text = typeof obj === "string" ? obj : JSON.stringify(obj, null, 2);
-        el.textContent = text;
+      <!-- 02 · VAULT ----------------------------------------------------- -->
+      <section class="panel">
+        <span class="panel__index">02</span>
+        <span class="panel__label">02 <span>—</span> vault</span>
+        <h2>Encrypted secret store</h2>
+        <p class="panel__hint">
+          The plaintext is encrypted in the app (fresh 96-bit IV + 128-bit auth
+          tag per write); the database only ever holds ciphertext. Retrieval
+          decrypts server-side for the owning session only.
+        </p>
+        <div class="panel__body">
+          <div>
+            <div class="field">
+              <label for="secret">secret payload</label>
+              <textarea class="input" id="secret" rows="3">deploy key: AKIA-EXAMPLE-DO-NOT-USE-0000</textarea>
+            </div>
+            <div class="row">
+              <button class="btn btn--solid" id="btn-secret-save">Encrypt &amp; store</button>
+              <button class="btn" id="btn-secret-read">Retrieve &amp; decrypt</button>
+            </div>
+          </div>
+          <div class="readout" id="ro-vault">
+            <div class="readout__bar">
+              <span class="lamp"></span><span class="lamp"></span><span class="lamp"></span>
+              <span class="readout__title">/me/secret</span>
+              <span class="readout__verdict" id="rv-vault"></span>
+            </div>
+            <pre class="readout__body" id="rb-vault"></pre>
+          </div>
+        </div>
+      </section>
 
-        el.style.animation = "none";
-        setTimeout(() => { el.style.animation = "fadeIn 0.25s"; }, 10);
-      }
+      <!-- 03 · INJECTION RANGE ---------------------------------------- -->
+      <section class="panel panel--wide">
+        <span class="panel__index">03</span>
+        <span class="panel__label">03 <span>—</span> injection range</span>
+        <h2>Fire a payload at all three lanes</h2>
+        <p class="panel__hint">
+          One string, three destinations: a protected endpoint (Layer&nbsp;1
+          blocks), the parameterised search (Layer&nbsp;2 neutralises), and the
+          intentionally broken query (leaks — if the server was started with
+          <code>ENABLE_VULNERABLE_DEMO=true</code>).
+        </p>
+        <div class="panel__body">
+          <div>
+            <div class="field">
+              <label for="payload">payload</label>
+              <input class="input" id="payload" value="' OR 1=1 --" />
+            </div>
+            <div class="chips" id="payload-chips"></div>
+            <div class="row">
+              <button class="btn btn--solid" id="btn-range">Run all lanes</button>
+            </div>
+            <div class="range-grid">
+              <div class="lane">
+                <span class="lane__name">Layer 1 · detector <em>POST /auth/login</em></span>
+                <span class="lane__result" id="lane-waf">idle</span>
+                <span class="lane__meta" id="lane-waf-m"></span>
+              </div>
+              <div class="lane">
+                <span class="lane__name">Layer 2 · parameterised <em>GET /demo/safe-search</em></span>
+                <span class="lane__result" id="lane-safe">idle</span>
+                <span class="lane__meta" id="lane-safe-m"></span>
+              </div>
+              <div class="lane">
+                <span class="lane__name">No defence · concatenated <em>GET /demo/vulnerable-search</em></span>
+                <span class="lane__result" id="lane-vuln">idle</span>
+                <span class="lane__meta" id="lane-vuln-m"></span>
+              </div>
+            </div>
+          </div>
+          <div class="readout" id="ro-range">
+            <div class="readout__bar">
+              <span class="lamp"></span><span class="lamp"></span><span class="lamp"></span>
+              <span class="readout__title">transcript</span>
+              <span class="readout__verdict" id="rv-range"></span>
+            </div>
+            <pre class="readout__body" id="rb-range"></pre>
+          </div>
+        </div>
+      </section>
 
-      function normalizeError(e) {
-        const status = e?.status;
-        const data = e?.data;
-        const msg = data?.error || data?.raw || e?.message || String(e);
-        return { status, message: msg, data };
-      }
+      <!-- 04 · PRIVILEGED EXPORT ------------------------------------- -->
+      <section class="panel">
+        <span class="panel__index">04</span>
+        <span class="panel__label">04 <span>—</span> privileged export</span>
+        <h2>Capability-gated bulk read</h2>
+        <p class="panel__hint">
+          <code>GET /admin/export-users</code> ignores your JWT entirely. It
+          wants an <code>X-Capability</code> token whose SHA-256 hash matches a
+          stored <code>admin:export</code> grant. Plaintext is withheld unless
+          the server sets <code>ALLOW_PLAINTEXT_EXPORT=true</code>.
+        </p>
+        <div class="panel__body">
+          <div>
+            <div class="field">
+              <label for="cap">X-Capability token</label>
+              <input class="input" id="cap" placeholder="paste ADMIN_CAPABILITY_TOKEN" />
+            </div>
+            <div class="row">
+              <button class="btn btn--solid" id="btn-export">Export (encrypted)</button>
+              <button class="btn" id="btn-export-plain">Request plaintext</button>
+              <button class="btn btn--danger" id="btn-export-nocap">Send with no token</button>
+            </div>
+          </div>
+          <div class="readout" id="ro-admin">
+            <div class="readout__bar">
+              <span class="lamp"></span><span class="lamp"></span><span class="lamp"></span>
+              <span class="readout__title">/admin/export-users</span>
+              <span class="readout__verdict" id="rv-admin"></span>
+            </div>
+            <pre class="readout__body" id="rb-admin"></pre>
+          </div>
+        </div>
+      </section>
+    </main>
 
-      async function req(path, { method = "GET", body = null, headers = {} } = {}) {
-        const h = { ...headers };
-        if (body) h["Content-Type"] = "application/json";
+    <footer class="foot">
+      <span>CodeAlpha · data leak detection · v<span id="f-ver">2</span></span>
+      <span><a href="/health">/health</a> · <a href="https://github.com/Diing-Juach/CodeAlpha_DataLeakDetection">source</a></span>
+    </footer>
+  </div>
 
-        const res = await fetch(api + path, {
-          method,
-          headers: h,
-          body: body ? JSON.stringify(body) : null
-        });
+  <!-- console log dock -->
+  <div class="logdock" id="logdock">
+    <div class="logdock__bar" id="logdock-bar">
+      <b>console</b>
+      <span class="logdock__last" id="logdock-last">ready</span>
+      <span class="logdock__chev">▲</span>
+    </div>
+    <div class="logdock__scroll" id="logdock-scroll"></div>
+  </div>
 
-        const text = await res.text();
-        let data;
-        try { data = JSON.parse(text); } catch { data = { raw: text }; }
-
-        if (!res.ok) {
-          throw Object.assign(new Error("Request failed"), { status: res.status, data });
-        }
-
-        return data;
-      }
-
-      function setLoggedIn(email) {
-        loggedInEmail = email || "";
-        const box = document.getElementById("whoami");
-        if (!loggedInEmail) {
-          box.style.display = "none";
-          box.textContent = "";
-          return;
-        }
-        box.style.display = "block";
-        box.textContent = `Logged in as: ${loggedInEmail}`;
-      }
-
-      async function register() {
-        try {
-          const email = document.getElementById("email").value;
-          const password = document.getElementById("password").value;
-
-          const out = await req("/auth/register", { method: "POST", body: { email, password } });
-
-          show("tokenBox", {
-            success: true,
-            message: "Account created successfully.",
-            user: out.user
-          });
-          setLoggedIn("");
-          token = "";
-        } catch (e) {
-          const err = normalizeError(e);
-          show("tokenBox", {
-            success: false,
-            status: err.status,
-            error: err.message
-          });
-        }
-      }
-
-      async function login() {
-        try {
-          const email = document.getElementById("email").value;
-          const password = document.getElementById("password").value;
-
-          const out = await req("/auth/login", { method: "POST", body: { email, password } });
-
-          token = out.token;
-          setLoggedIn(email);
-
-          show("tokenBox", {
-            success: true,
-            message: "Login successful.",
-            token_preview: token.substring(0, 50) + "...",
-            note: "Token stored in memory for subsequent requests."
-          });
-        } catch (e) {
-          const err = normalizeError(e);
-          show("tokenBox", {
-            success: false,
-            status: err.status,
-            error: err.message
-          });
-          setLoggedIn("");
-          token = "";
-        }
-      }
-
-      async function saveSecret() {
-        if (!token) {
-          show("secretBox", { error: "Please login first to get a token." });
-          return;
-        }
-
-        try {
-          const secret = document.getElementById("secret").value;
-
-          const out = await req("/me/secret", {
-            method: "POST",
-            body: { secret },
-            headers: { Authorization: "Bearer " + token }
-          });
-
-          show("secretBox", {
-            success: true,
-            message: "Secret encrypted and saved.",
-            encryption: "AES-256-GCM",
-            saved: out.saved
-          });
-        } catch (e) {
-          const err = normalizeError(e);
-          if (err.status === 429) {
-            show("secretBox", { success: false, status: 429, error: "Rate limited. Try again shortly." });
-            return;
-          }
-          show("secretBox", { success: false, status: err.status, error: err.message });
-        }
-      }
-
-      async function getSecret() {
-        if (!token) {
-          show("secretBox", { error: "Please login first to get a token." });
-          return;
-        }
-
-        try {
-          const out = await req("/me/secret", {
-            method: "GET",
-            headers: { Authorization: "Bearer " + token }
-          });
-
-          show("secretBox", {
-            success: true,
-            message: "Secret decrypted successfully.",
-            decrypted_secret: out.secret,
-            metadata: out.meta
-          });
-        } catch (e) {
-          const err = normalizeError(e);
-          if (err.status === 429) {
-            show("secretBox", { success: false, status: 429, error: "Rate limited. Try again shortly." });
-            return;
-          }
-          show("secretBox", { success: false, status: err.status, error: err.message });
-        }
-      }
-
-      async function sqliLoginAttempt() {
-        try {
-          const email = document.getElementById("sqliEmail").value;
-          const password = document.getElementById("sqliPw").value;
-
-          const out = await req("/auth/login", { method: "POST", body: { email, password } });
-
-          // This should never happen if the backend is correct.
-          show("sqliBox", {
-            unexpected: true,
-            message: "Unexpected: backend returned a token. Investigate immediately.",
-            response: out
-          });
-        } catch (e) {
-          const err = normalizeError(e);
-
-          if (err.status === 429) {
-            show("sqliBox", { expected: true, status: 429, message: "Rate limited. Wait a moment and try again." });
-            return;
-          }
-
-          show("sqliBox", {
-            expected: true,
-            message: "Attack blocked.",
-            status: err.status,
-            error: err.message,
-            explanation: "Payload was treated as literal data. Parameterized queries prevented SQL interpretation."
-          });
-        }
-      }
-
-      async function tryMorePayloads() {
-        const payloads = [
-          "admin'--",
-          "' UNION SELECT * FROM users--",
-          "1' OR '1'='1",
-          "'; DROP TABLE users;--",
-          "test@test.com\" OR 1=1 --"
-        ];
-
-        const results = [];
-
-        for (const payload of payloads) {
-          try {
-            await req("/auth/login", { method: "POST", body: { email: payload, password: "test" } });
-            results.push({ payload, result: "Unexpected success (investigate)" });
-          } catch (e) {
-            const err = normalizeError(e);
-            results.push({
-              payload,
-              result: err.status === 429 ? "Rate limited" : "Blocked",
-              status: err.status
-            });
-          }
-        }
-
-        show("sqliBox", {
-          message: "Tested multiple SQL injection patterns",
-          results,
-          note: "Any success here indicates a severe backend bug."
-        });
-      }
-
-      async function adminExport() {
-        try {
-          const cap = document.getElementById("capTok").value;
-
-          const out = await req("/admin/export-users", {
-            headers: { "X-Capability": cap }
-          });
-
-          show("adminBox", {
-            success: true,
-            message: "Admin access granted.",
-            users_exported: out.users.length,
-            data: out
-          });
-        } catch (e) {
-          const err = normalizeError(e);
-          if (err.status === 429) {
-            show("adminBox", { success: false, status: 429, error: "Rate limited. Try again shortly." });
-            return;
-          }
-          show("adminBox", {
-            success: false,
-            status: err.status,
-            error: err.message,
-            note: "Capability token must match a stored hash with the required scope."
-          });
-        }
-      }
-
-      async function adminExportFail() {
-        try {
-          const out = await req("/admin/export-users", { headers: {} });
-          show("adminBox", { unexpected: true, message: "Unexpected success. Investigate.", response: out });
-        } catch (e) {
-          const err = normalizeError(e);
-          show("adminBox", {
-            expected: true,
-            message: "Access denied as expected.",
-            status: err.status,
-            error: err.message,
-            explanation: "Capability token is required for this privileged operation."
-          });
-        }
-      }
-
-      const style = document.createElement("style");
-      style.textContent = `
-        @keyframes fadeIn {
-          from { opacity: 0; transform: translateY(-4px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-      `;
-      document.head.appendChild(style);
-    </script>
-  </body>
+  <script src="/app.js" defer></script>
+</body>
 </html>

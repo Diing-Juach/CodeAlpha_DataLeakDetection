@@ -1,14 +1,10 @@
+"use strict";
+
 const express = require("express");
-const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
 const { z } = require("zod");
 
-const { query } = require("../db");
-const { config } = require("../config");
-const { validateBody } = require("../middleware/validate");
+const { validate } = require("../middleware/validate");
 const { rateLimit } = require("../middleware/rateLimit");
-
-const router = express.Router();
 
 const registerSchema = z.object({
   email: z.string().email().max(200),
@@ -16,78 +12,39 @@ const registerSchema = z.object({
 });
 
 const loginSchema = z.object({
-  email: z.string().email().max(200),
+  email: z.string().max(200),
   password: z.string().min(1).max(200)
 });
 
-router.post(
-  "/register",
-  rateLimit({ windowMs: 60_000, max: 20 }),
-  validateBody(registerSchema),
-  async (req, res, next) => {
+function authRoutes({ services, config }) {
+  const router = express.Router();
+  const limiter = rateLimit(config.rateLimit);
+
+  router.post("/register", limiter, validate(registerSchema), async (req, res, next) => {
     try {
-      const { email, password } = req.body;
-
-      //Hashing the password before persisting
-      const pwHash = await bcrypt.hash(password, 12);
-
-      const { rows } = await query(
-        `INSERT INTO users (email, password_hash)
-         VALUES ($1, $2)
-         RETURNING id, email, created_at`,
-        [email.toLowerCase(), pwHash]
-      );
-
-      return res.status(201).json({ user: rows[0] });
+      const user = await services.authService.register(req.body);
+      return res.status(201).json({ user });
     } catch (err) {
-      if (err && err.code === "23505") {
+      if (err.code === "EMAIL_TAKEN") {
         return res.status(409).json({ error: "Email already exists" });
       }
       return next(err);
     }
-  }
-);
+  });
 
-router.post(
-  "/login",
-  rateLimit({ windowMs: 60_000, max: 30 }),
-  validateBody(loginSchema),
-  async (req, res, next) => {
+  router.post("/login", limiter, validate(loginSchema), async (req, res, next) => {
     try {
-      const { email, password } = req.body;
-
-      //Looking up user by normalized email
-      const { rows } = await query(
-        `SELECT id, email, password_hash
-         FROM users
-         WHERE email = $1`,
-        [email.toLowerCase()]
-      );
-
-      //Avoiding user enumeration by keeping a single error message
-      if (rows.length === 0) {
-        return res.status(401).json({ error: "Invalid credentials" });
-      }
-
-      const user = rows[0];
-
-      //Verifying password hash match
-      const ok = await bcrypt.compare(password, user.password_hash);
-      if (!ok) {
-        return res.status(401).json({ error: "Invalid credentials" });
-      }
-
-      //Signing JWT with user id in `sub`
-      const token = jwt.sign({ email: user.email }, config.jwtSecret, {
-        subject: String(user.id),
-        expiresIn: "2h"
-      });
-
-      return res.json({ token });
+      const { token, user } = await services.authService.login(req.body);
+      return res.json({ token, user });
     } catch (err) {
+      if (err.code === "BAD_CREDENTIALS") {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
       return next(err);
     }
-  }
-);
+  });
 
-module.exports = router;
+  return router;
+}
+
+module.exports = { authRoutes };

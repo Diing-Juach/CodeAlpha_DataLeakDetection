@@ -1,51 +1,40 @@
-const { query } = require("../db");
+"use strict";
+
 const { sha256Base64 } = require("../crypto/hash");
 
-// Normalizing capability header value, allowing raw token or "Bearer <token>"
-function parseCapabilityHeader(value) {
-  const raw = String(value || "").trim();
-  if (!raw) return "";
-  const m = raw.match(/^Bearer\s+(.+)$/i);
-  return (m ? m[1] : raw).trim();
-}
+/**
+ * Capability-based authorization for privileged endpoints.
+ *
+ * The client presents a raw token in `X-Capability`. The server hashes it
+ * (SHA-256), looks the hash up, and checks scope + expiry. A valid *user*
+ * JWT is not sufficient — this is a second, independent axis of authority so
+ * that "logged in" never implies "may export everyone's data".
+ */
+function requireCapability(capabilityRepo, requiredScope) {
+  const allowed = Array.isArray(requiredScope) ? requiredScope : [requiredScope];
 
-
-function requireCapability(requiredScope) {
-  // Normalizing required scope(s) into an array
-  const required = Array.isArray(requiredScope)
-    ? requiredScope
-    : [requiredScope];
+  function parseHeader(value) {
+    const raw = String(value || "").trim();
+    const m = raw.match(/^Bearer\s+(.+)$/i);
+    return (m ? m[1] : raw).trim();
+  }
 
   return async (req, res, next) => {
     try {
-      // Extracting and validating capability token
-      const raw = parseCapabilityHeader(req.header("X-Capability"));
+      const raw = parseHeader(req.get("x-capability"));
       if (!raw) {
         return res.status(403).json({ error: "Missing capability token" });
       }
-      const tokenHash = sha256Base64(raw);
 
-      //Looking up capability by token hash
-      const { rows } = await query(
-        `SELECT scope, expires_at
-         FROM capabilities
-         WHERE token_hash = $1`,
-        [tokenHash]
-      );
-
-      //Rejecting unknown capability tokens
-      if (rows.length === 0) {
+      const cap = await capabilityRepo.findByHash(sha256Base64(raw));
+      if (!cap) {
         return res.status(403).json({ error: "Invalid capability token" });
       }
 
-      const cap = rows[0];
-
-      //Enforcing required scope
-      if (!required.includes(cap.scope)) {
-        return res.status(403).json({ error: "Insufficient capability scope" });
+      if (!allowed.includes(cap.scope)) {
+        return res.status(403).json({ error: "Insufficient capability scope", required: allowed });
       }
 
-      //Enforcing expiration if present
       if (cap.expires_at) {
         const exp = new Date(cap.expires_at).getTime();
         if (!Number.isFinite(exp) || exp < Date.now()) {
@@ -53,12 +42,7 @@ function requireCapability(requiredScope) {
         }
       }
 
-      //Attaching capability context for downstream handlers
-      req.capability = {
-        scope: cap.scope,
-        expiresAt: cap.expires_at || null
-      };
-
+      req.capability = { scope: cap.scope, expiresAt: cap.expires_at || null };
       return next();
     } catch (err) {
       return next(err);
